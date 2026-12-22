@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "id": "smokemod",
-  "version": "2.0.0",
-  "name": "Smoke Mod",
+  "version": "3.0.0",
+  "name": "Нарко Visuals",
   "description": "Client-side visual-only mod.",
   "environment": "client",
   "entrypoints": { "client": ["com.example.smoke.SmokeClient"] },

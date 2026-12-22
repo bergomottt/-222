@@ -8,7 +8,7 @@ import java.lang.reflect.Field;
 
 /** HUD-style menu: tabs, toggles, sliders, color swatches. */
 public class ClientMenu extends Screen {
-    private static final String[] TABS = {"Сигарета", "Цвета", "Дым и экран", "Звук"};
+    private static final String[] TABS = {"Сигарета", "Цвета", "Дым и экран", "Звук", "Предметы"};
     private static final int[] COLORS = {0xF2F0EA, 0x202025, 0xD08A3E, 0xFF5A14, 0xFF3355, 0xFF66CC, 0x8A6BFF, 0x3388FF, 0x22DDEE, 0x44DD77, 0xEEDD33, 0x8B5A2B};
     private static final int ACCENT = 0xFF8A6BFF, W = 320, H = 196;
     private static int tab;
@@ -34,7 +34,7 @@ public class ClientMenu extends Screen {
         g.fill(x, y, x + W, y + H, 0xE6101018);
         g.fill(x, y, x + W, y + 2, ACCENT);
         g.fill(x, y + 2, x + 92, y + H, 0xFF171724);
-        g.drawString(font, "SMOKE VISUALS", x + 9, y + 11, ACCENT, false);
+        g.drawString(font, "НАРКО VISUALS", x + 9, y + 11, ACCENT, false);
 
         for (int i = 0; i < TABS.length; i++) {
             int ty = y + 30 + i * 20;
@@ -69,12 +69,27 @@ public class ClientMenu extends Screen {
                 toggle(g, cx, cy + 74, "Цвет экрана", "tint");
                 slider(g, cx, cy + 96, "Сила цвета", "tintPower", 0.05f, 1f);
             }
-            default -> {
+            case 3 -> {
                 toggle(g, cx, cy, "Звук затяжки", "sound");
                 slider(g, cx, cy + 22, "Громкость", "volume", 0f, 1f);
             }
+            default -> {
+                toggle(g, cx, cy, "Бутылка в руке", "bottle");
+                toggle(g, cx, cy + 20, "Шкалы на экране", "bars");
+                toggle(g, cx, cy + 40, "Галлюцинации", "effects");
+                if (button(g, cx, cy + 62, "Поставить стол")) Tables.spawn();
+                if (button(g, cx, cy + 84, "Убрать столы")) Tables.clear();
+                if (button(g, cx, cy + 106, "Сбросить шкалы")) SmokeClient.smoked = SmokeClient.drunk = 0f;
+            }
         }
-        g.drawString(font, "G: затяжка   Home: закрыть", x + 104, y + H - 12, 0xFF777788, false);
+        g.drawString(font, "G затяжка  B глоток  H стол", x + 104, y + H - 12, 0xFF777788, false);
+    }
+
+    private boolean button(GuiGraphics g, int x, int y, String label) {
+        boolean o = over(x, y, 200, 18);
+        g.fill(x, y, x + 200, y + 18, o ? ACCENT : 0xFF2A2A38);
+        g.drawString(font, label, x + 8, y + 5, 0xFFFFFFFF, false);
+        return o && click;
     }
 
     private boolean over(int x, int y, int w, int h) { return mx >= x && mx < x + w && my >= y && my < y + h; }

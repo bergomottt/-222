@@ -4,4 +4,4 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-rootProject.name = 'smokemod'
+rootProject.name = 'narko-visuals'

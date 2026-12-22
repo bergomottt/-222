@@ -14,6 +14,15 @@ import org.lwjgl.glfw.GLFW;
 public class SmokeClient implements ClientModInitializer {
     public static int inhale, exhale;
     public static float burned;          // 0..1
+    public static float smoked, drunk, liquid = 1f;   // scales and bottle level, 0..1
+    public static int drink;
+    private boolean bDown, hDown;
+
+    public static void startDrink() {
+        if (drink > 0) return;
+        if (!Config.bottle) { Config.bottle = true; return; }
+        drink = 30;
+    }
     private boolean homeDown, gDown;
 
     static boolean key(int code) { return GLFW.glfwGetKey(GLFW.glfwGetCurrentContext(), code) == GLFW.GLFW_PRESS; }
@@ -34,18 +43,31 @@ public class SmokeClient implements ClientModInitializer {
     public void onInitializeClient() {
         Config.load();
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("smokemod", "cigarette"),
-                (g, delta) -> SmokeHud.render(g));
+                (g, delta) -> SmokeHud.render(g, delta.getGameTimeDeltaPartialTick(false)));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     }
 
     private void tick(Minecraft mc) {
-        if (mc.player == null || mc.level == null) { inhale = exhale = 0; return; }
+        if (mc.player == null || mc.level == null) { inhale = exhale = drink = 0; Tables.clear(); return; }
         boolean home = key(GLFW.GLFW_KEY_HOME), g = key(GLFW.GLFW_KEY_G);
         if (home && !homeDown) {
             if (mc.screen instanceof ClientMenu menu) menu.onClose();
             else if (mc.screen == null) mc.setScreen(new ClientMenu());
         }
         if (g && !gDown && mc.screen == null && Config.visible) startPuff();
+        boolean b = key(GLFW.GLFW_KEY_B), h = key(GLFW.GLFW_KEY_H);
+        if (b && !bDown && mc.screen == null) startDrink();
+        if (h && !hDown && mc.screen == null) Tables.spawn();
+        bDown = b;
+        hDown = h;
+        if (drink > 0 && --drink == 0) {
+            drunk = Math.min(1f, drunk + 0.17f);
+            liquid -= 0.2f;
+            if (liquid < 0.05f) liquid = 1f;   // new bottle
+        }
+        smoked = Math.max(0f, smoked - 0.0003f);
+        drunk = Math.max(0f, drunk - 0.0003f);
+        Effects.tick();
         homeDown = home;
         gDown = g;
 
@@ -53,6 +75,7 @@ public class SmokeClient implements ClientModInitializer {
             exhale = 40;
             sound("exhale");
             burned += 0.08f;
+            smoked = Math.min(1f, smoked + 0.13f);
             if (burned > 0.8f) burned = 0f;   // new cigarette
         } else if (exhale > 0) {
             exhale--;

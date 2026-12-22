@@ -7,6 +7,7 @@ import java.util.Properties;
 
 public final class Config {
     public static boolean visible = true, tint = true, smoke = true, worldSmoke = true, sound = true;
+    public static boolean bottle = false, effects = true, bars = true;
     public static float size = 1f, length = 1f, thick = 1f, posX = 0.68f, posY = 0.78f, angle = 25f;
     public static float volume = 0.8f, density = 1f, tintPower = 0.3f;
     public static int body = 0xF2F0EA, filter = 0xD08A3E, ember = 0xFF5A14, tintColor = 0x8A6BFF;
