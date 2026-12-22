@@ -2,139 +2,77 @@ package com.example.smoke;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
-import java.lang.reflect.Field;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.sounds.SoundEvents;
 
-/** HUD-style menu: tabs, toggles, sliders, color swatches. */
+/** Dark green glass menu. The game blurs the background itself. */
 public class ClientMenu extends Screen {
-    private static final String[] TABS = {"Сигарета", "Дым и звук", "Мир", "Цвета"};
-    private static final int[] COLORS = {0xF2F0EA, 0x202025, 0xD08A3E, 0xFF5A14, 0xFF3355, 0xFF66CC, 0x8A6BFF, 0x3388FF, 0x22DDEE, 0x44DD77, 0xEEDD33, 0x8B5A2B};
-    private static final int ACCENT = 0xFF7C5CFF, W = 110;
-    private boolean wasDown = true, click, down;
-    private String dragging;
-    private int mx, my;
+    private static final int W = 210, H = 150;
+    private static final String[] LEAF = {
+        "......#......", "......#......", ".....###.....", ".#...###...#.",
+        ".##..###..##.", "..##.###.##..", "...#######...", "###.#####.###",
+        ".###########.", "...#######...", ".....###.....", "....#.#.#....", "......#......"};
 
-    public ClientMenu() { super(Component.literal("Smoke")); }
+    public ClientMenu() { super(Component.literal("Нарко Visuals")); }
 
-    @Override public boolean isPauseScreen() { return false; }
-    @Override public void renderBackground(GuiGraphics g, int x, int y, float d) { }
-    @Override public void onClose() { Config.save(); super.onClose(); }
+    private Component text(String s) {
+        return Component.literal(s).withStyle(st -> st.withFont(new FontDescription.Resource(SmokeClient.id("narko"))));
+    }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        float s = Math.min(1f, Math.min(width / 466f, height / 236f));
-        mx = (int) (mouseX / s); my = (int) (mouseY / s);
-        down = GLFW.glfwGetMouseButton(GLFW.glfwGetCurrentContext(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-        click = down && !wasDown;
-        wasDown = down;
-        if (!down) dragging = null;
+    public void render(GuiGraphics g, int mx, int my, float delta) {
+        int x = (width - W) / 2, y = (height - H) / 2;
+        g.fill(x, y, x + W, y + H, 0xA0062A18);
+        g.fill(x, y, x + W, y + 26, 0x40207A48);
+        g.fill(x, y, x + W, y + 1, 0x9060E090);
+        g.fill(x, y + H - 1, x + W, y + H, 0x60207A48);
+        g.fill(x, y, x + 1, y + H, 0x6040B870);
+        g.fill(x + W - 1, y, x + W, y + H, 0x6040B870);
 
-        g.fill(0, 0, width, height, 0x70000008);
-        g.pose().pushMatrix();
-        g.pose().scale(s, s);
-        int vw = (int) (width / s), vh = (int) (height / s);
-        int left = (vw - 458) / 2, y = (vh - 222) / 2;
-        g.drawCenteredString(font, "НАРКО VISUALS", vw / 2, y, ACCENT);
-        for (int i = 0; i < 4; i++) {
-            int x = left + i * (W + 6);
-            panel(g, x, y + 13, W, 208, 0xF20E0E14);
-            panel(g, x, y + 13, W, 20, 0xFF181822);
-            g.drawCenteredString(font, TABS[i], x + W / 2, y + 19, 0xFFFFFFFF);
-            g.fill(x + 8, y + 33, x + W - 8, y + 34, ACCENT);
-            int cx = x + 5, cy = y + 40;
-            if (i == 0) {
-                toggle(g, cx, cy, "Сигарета", "visible");
-                slider(g, cx, cy + 20, "Размер", "size", 0.4f, 2.5f);
-                slider(g, cx, cy + 42, "Длина", "length", 0.5f, 1.8f);
-                slider(g, cx, cy + 64, "Толщина", "thick", 0.5f, 2.5f);
-                slider(g, cx, cy + 86, "Позиция X", "posX", 0.1f, 0.9f);
-                slider(g, cx, cy + 108, "Позиция Y", "posY", 0.3f, 0.95f);
-                slider(g, cx, cy + 130, "Наклон", "angle", -80f, 80f);
-            } else if (i == 1) {
-                toggle(g, cx, cy, "Дым", "smoke");
-                toggle(g, cx, cy + 17, "Дым в мире", "worldSmoke");
-                slider(g, cx, cy + 36, "Густота", "density", 0.2f, 2f);
-                toggle(g, cx, cy + 60, "Цвет экрана", "tint");
-                slider(g, cx, cy + 79, "Сила цвета", "tintPower", 0.05f, 1f);
-                toggle(g, cx, cy + 103, "Звук", "sound");
-                slider(g, cx, cy + 122, "Громкость", "volume", 0f, 1f);
-                toggle(g, cx, cy + 146, "Глюки", "effects");
-                toggle(g, cx, cy + 163, "Шкалы", "bars");
-            } else if (i == 2) {
-                toggle(g, cx, cy, "Бутылка", "bottle");
-                if (button(g, cx, cy + 20, "+ Стол")) World.spawnTable();
-                if (button(g, cx, cy + 40, "+ С бутылкой")) World.spawnBuddy(true);
-                if (button(g, cx, cy + 60, "+ С сигаретой")) World.spawnBuddy(false);
-                if (button(g, cx, cy + 80, "Убрать всё")) World.clear();
-                if (button(g, cx, cy + 100, "Сброс шкал")) SmokeClient.smoked = SmokeClient.drunk = 0f;
-            } else {
-                swatches(g, cx, cy, "Бумага", "body");
-                swatches(g, cx, cy + 42, "Фильтр", "filter");
-                swatches(g, cx, cy + 84, "Огонёк", "ember");
-                swatches(g, cx, cy + 126, "Экран", "tintColor");
+        for (int r = 0; r < LEAF.length; r++)
+            for (int c = 0; c < LEAF[r].length(); c++)
+                if (LEAF[r].charAt(c) == '#') g.fill(x + 10 + c, y + 6 + r, x + 11 + c, y + 7 + r, 0xFF4CD471);
+        g.drawString(font, text("Нарко Visuals"), x + 30, y + 9, 0xFFE4FFEC, true);
+
+        button(g, x + 12, y + 36, "Сигарета", SmokeClient.cigarette, mx, my);
+        button(g, x + 12, y + 62, "Звуки", SmokeClient.sounds, mx, my);
+
+        g.drawCenteredString(font, text("cfg begemotika bustit"), width / 2, y + H - 30, 0xFF9BE8B4);
+        g.drawCenteredString(font, text("by begemot"), width / 2, y + H - 16, 0xFF5FA879);
+    }
+
+    private void button(GuiGraphics g, int x, int y, String name, boolean on, int mx, int my) {
+        boolean hover = mx >= x && mx < x + W - 24 && my >= y && my < y + 20;
+        g.fill(x, y, x + W - 24, y + 20, hover ? 0x80287A4A : 0x60103F26);
+        g.fill(x, y, x + 2, y + 20, on ? 0xFF4CD471 : 0xFF33483B);
+        g.drawString(font, text(name), x + 10, y + 6, 0xFFE4FFEC, false);
+        g.drawString(font, text(on ? "ON" : "OFF"), x + W - 52, y + 6, on ? 0xFF4CD471 : 0xFF7E9486, false);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        int x = (width - W) / 2 + 12, y = (height - H) / 2;
+        if (event.button() == 0 && event.x() >= x && event.x() < x + W - 24) {
+            if (event.y() >= y + 36 && event.y() < y + 56) {
+                SmokeClient.cigarette = !SmokeClient.cigarette;
+                click(SmokeClient.cigarette);
+                return true;
+            }
+            if (event.y() >= y + 62 && event.y() < y + 82) {
+                SmokeClient.sounds = !SmokeClient.sounds;
+                click(SmokeClient.sounds);
+                return true;
             }
         }
-        g.pose().popMatrix();
+        return super.mouseClicked(event, doubleClick);
     }
 
-    private void panel(GuiGraphics g, int x, int y, int w, int h, int c) {
-        g.fill(x + 2, y, x + w - 2, y + h, c);
-        g.fill(x, y + 2, x + 2, y + h - 2, c);
-        g.fill(x + w - 2, y + 2, x + w, y + h - 2, c);
+    private void click(boolean on) {
+        SmokeClient.play(SoundEvents.NOTE_BLOCK_CHIME.value(), on ? 1.6f : 0.9f);
     }
 
-    private boolean button(GuiGraphics g, int x, int y, String label) {
-        boolean o = over(x, y, 100, 17);
-        g.fill(x, y, x + 100, y + 17, o ? ACCENT : 0xFF2A2A38);
-        g.drawString(font, label, x + 5, y + 5, 0xFFFFFFFF, false);
-        return o && click;
-    }
-
-    private boolean over(int x, int y, int w, int h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
-
-    private static Field field(String n) {
-        try { return Config.class.getField(n); } catch (Exception e) { throw new IllegalStateException(e); }
-    }
-
-    private void toggle(GuiGraphics g, int x, int y, String label, String name) {
-        try {
-            Field f = field(name);
-            if (click && over(x, y, 100, 14)) f.setBoolean(null, !f.getBoolean(null));
-            boolean on = f.getBoolean(null);
-            g.drawString(font, label, x, y + 3, 0xFFDDDDEE, false);
-            g.fill(x + 80, y + 2, x + 100, y + 12, on ? ACCENT : 0xFF3A3A48);
-            int k = on ? x + 91 : x + 82;
-            g.fill(k, y + 4, k + 7, y + 10, 0xFFFFFFFF);
-        } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
-    }
-
-    private void slider(GuiGraphics g, int x, int y, String label, String name, float min, float max) {
-        try {
-            Field f = field(name);
-            if (click && over(x, y, 101, 20)) dragging = name;
-            if (name.equals(dragging)) f.setFloat(null, min + (max - min) * Math.max(0, Math.min(1, (mx - x) / 100f)));
-            float v = f.getFloat(null);
-            int fill = (int) (100 * (v - min) / (max - min));
-            g.drawString(font, label, x, y, 0xFFDDDDEE, false);
-            String s = String.format("%.2f", v);
-            g.drawString(font, s, x + 100 - font.width(s), y, 0xFF9999AA, false);
-            g.fill(x, y + 12, x + 100, y + 15, 0xFF3A3A48);
-            g.fill(x, y + 12, x + fill, y + 15, ACCENT);
-            g.fill(x + fill - 2, y + 10, x + fill + 2, y + 17, 0xFFFFFFFF);
-        } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
-    }
-
-    private void swatches(GuiGraphics g, int x, int y, String label, String name) {
-        try {
-            Field f = field(name);
-            g.drawString(font, label, x, y, 0xFFDDDDEE, false);
-            for (int i = 0; i < COLORS.length; i++) {
-                int sx = x + (i % 6) * 17, sy = y + 11 + (i / 6) * 14;
-                if (click && over(sx, sy, 15, 12)) f.setInt(null, COLORS[i]);
-                if (f.getInt(null) == COLORS[i]) g.fill(sx - 1, sy - 1, sx + 16, sy + 13, 0xFFFFFFFF);
-                g.fill(sx, sy, sx + 15, sy + 12, 0xFF000000 | COLORS[i]);
-            }
-        } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
-    }
+    @Override
+    public boolean isPauseScreen() { return false; }
 }
