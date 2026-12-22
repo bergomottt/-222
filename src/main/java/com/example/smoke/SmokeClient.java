@@ -48,7 +48,7 @@ public class SmokeClient implements ClientModInitializer {
     }
 
     private void tick(Minecraft mc) {
-        if (mc.player == null || mc.level == null) { inhale = exhale = drink = 0; Tables.clear(); return; }
+        if (mc.player == null || mc.level == null) { inhale = exhale = drink = 0; World.clear(); return; }
         boolean home = key(GLFW.GLFW_KEY_HOME), g = key(GLFW.GLFW_KEY_G);
         if (home && !homeDown) {
             if (mc.screen instanceof ClientMenu menu) menu.onClose();
@@ -57,7 +57,7 @@ public class SmokeClient implements ClientModInitializer {
         if (g && !gDown && mc.screen == null && Config.visible) startPuff();
         boolean b = key(GLFW.GLFW_KEY_B), h = key(GLFW.GLFW_KEY_H);
         if (b && !bDown && mc.screen == null) startDrink();
-        if (h && !hDown && mc.screen == null) Tables.spawn();
+        if (h && !hDown && mc.screen == null) World.spawnTable();
         bDown = b;
         hDown = h;
         if (drink > 0 && --drink == 0) {
@@ -68,6 +68,7 @@ public class SmokeClient implements ClientModInitializer {
         smoked = Math.max(0f, smoked - 0.0003f);
         drunk = Math.max(0f, drunk - 0.0003f);
         Effects.tick();
+        World.tick(mc);
         homeDown = home;
         gDown = g;
 

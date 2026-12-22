@@ -5,7 +5,8 @@ import net.minecraft.client.gui.GuiGraphics;
 
 /** Scales and soft "hallucinations" (slow color waves, no flashing). */
 final class Effects {
-    private static float time, power;
+    private static float time, power, drawn;
+    private static final Canvas layer = new Canvas("fx", 4);
 
     static void tick() {
         time++;
@@ -19,12 +20,18 @@ final class Effects {
         if (power > 0 && Config.effects) {
             int rgb = java.awt.Color.HSBtoRGB(time / 400f, 0.7f, 1f) & 0xFFFFFF;
             g.fill(0, 0, w, h, ((int) (40 * power) << 24) | rgb);
-            for (int i = 0; i < 9; i++) {
-                float x = w * (0.5f + 0.45f * (float) Math.sin(time * 0.011f + i * 2.1f));
-                float y = h * (0.5f + 0.42f * (float) Math.cos(time * 0.014f + i * 1.3f));
-                int c = java.awt.Color.HSBtoRGB(time / 300f + i / 9f, 0.8f, 1f) & 0xFFFFFF;
-                SmokeHud.disc(g, x, y, 12 + 8 * (float) Math.sin(time * 0.05f + i), ((int) (60 * power) << 24) | c);
+            if (drawn != time) {
+                drawn = time;
+                layer.begin(g);
+                for (int i = 0; i < 9; i++) {
+                    float x = w * (0.5f + 0.45f * (float) Math.sin(time * 0.011f + i * 2.1f));
+                    float y = h * (0.5f + 0.42f * (float) Math.cos(time * 0.014f + i * 1.3f));
+                    int c = java.awt.Color.HSBtoRGB(time / 300f + i / 9f, 0.8f, 1f) & 0xFFFFFF;
+                    layer.disc(x, y, 14 + 8 * (float) Math.sin(time * 0.05f + i), ((int) (60 * power) << 24) | c);
+                }
+                layer.end();
             }
+            layer.draw(g);
             for (int k = 0; k < 6; k++) {
                 int a = (int) ((60 - k * 9) * power) << 24, d = k * 8;
                 g.fill(d, d, w - d, d + 8, a);

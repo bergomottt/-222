@@ -3,7 +3,6 @@ package com.example.smoke;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import java.util.*;
-import java.util.function.Consumer;
 
 /** 3D cigarette: real cylinder geometry, rotated, shaded and rasterized with fill(). */
 public final class SmokeHud {
@@ -14,12 +13,13 @@ public final class SmokeHud {
     private static float tipX, tipY;
     private static int sw = 320, sh = 240;
 
-    private static final List<int[]> cigCache = new ArrayList<>(), bottleCache = new ArrayList<>();
-    private static int cigKey, bottleKey;
+    private static final Canvas cig = new Canvas("cigarette", 1), bottle = new Canvas("bottle", 1), smokeLayer = new Canvas("smoke", 3);
+    private static int cigKey, bottleKey, ticks, smokeKey;
 
     record Face(float[] x, float[] y, float z, int color) { }
 
     static void tick() {
+        ticks++;
         for (Iterator<Puff> it = puffs.iterator(); it.hasNext(); ) {
             Puff p = it.next();
             p.x += p.vx; p.y += p.vy;
@@ -47,14 +47,14 @@ public final class SmokeHud {
         sw = g.guiWidth(); sh = g.guiHeight();
         if (mc.player == null || mc.options.hideGui) return;
         boolean first = mc.options.getCameraType().isFirstPerson();
-        if (first) Tables.render(g, partial);
+        if (first) World.render(g, partial);
         Effects.render(g);
         if (!first) return;
         if (Config.bottle) {
             float tilt = SmokeClient.drink > 0 ? Math.round((float) Math.sin(Math.PI * (30 - SmokeClient.drink) / 30.0) * 12) / 12f : 0f;
             int bk = Objects.hash(sw, sh, tilt, SmokeClient.liquid);
-            if (bk != bottleKey) { bottleKey = bk; buildBottle(tilt); }
-            draw(g, bottleCache);
+            if (bk != bottleKey) { bottleKey = bk; bottle.begin(g); buildBottle(tilt); bake(bottleFaces, bottle); bottle.end(); }
+            bottle.draw(g);
         }
         if (!Config.visible) return;
 
@@ -75,17 +75,27 @@ public final class SmokeHud {
                 Config.posX, Config.posY, Config.angle, Config.body, Config.filter, Config.ember);
         if (key != cigKey) {
             cigKey = key;
+            cig.begin(g);
             buildCigarette(step);
+            cig.end();
         }
-        draw(g, cigCache);
+        cig.draw(g);
 
         float[] tip = project(cx, cy, len, ashEnd, 0, 0);
         tipX = tip[0]; tipY = tip[1];
 
-        for (Puff p : puffs) {
-            int a = (int) (52 * (1f - (float) p.age / p.life));
-            for (int k = 2; k >= 1; k--) disc(g, p.x, p.y, p.r * k / 2f, (a << 24) | 0xD8D8DC);
+        int sk = Objects.hash(ticks, sw, sh);
+        if (sk != smokeKey) {
+            smokeKey = sk;
+            smokeLayer.begin(g);
+            for (Puff p : puffs) {
+                int alpha = (int) (60 * (1f - (float) p.age / p.life));
+                smokeLayer.disc(p.x, p.y, p.r, (alpha << 24) | 0xD8D8DC);
+                smokeLayer.disc(p.x, p.y, p.r * 0.55f, (alpha << 24) | 0xE4E4E8);
+            }
+            smokeLayer.end();
         }
+        smokeLayer.draw(g);
     }
 
     private static void buildCigarette(float pull) {
@@ -105,8 +115,10 @@ public final class SmokeHud {
         cap(faces, cx, cy, len, rad, 0, mix(Config.filter, 0xFFFFFF, 0.3f));
         cap(faces, cx, cy, len, rad * 0.95f, ashEnd, mix(0x6A6460, Config.ember, 0.35f + 0.65f * pull));
 
-        bake(faces, cigCache);
+        bake(faces, cig);
     }
+
+    private static final List<Face> bottleFaces = new ArrayList<>();
 
     private static void buildBottle(float tilt) {
         float u = sh * 0.011f;
@@ -124,17 +136,13 @@ public final class SmokeHud {
         segment(faces, cx, cy, len, 2.3f * u, len * 0.92f, len, 0xB8B8C0, false);
         cap(faces, cx, cy, len, 2.3f * u, len, 0x9999A4);
         Config.angle = old;
-        bake(faces, bottleCache);
+        bottleFaces.clear();
+        bottleFaces.addAll(faces);
     }
 
-    static void bake(List<Face> faces, List<int[]> out) {
-        out.clear();
+    static void bake(List<Face> faces, Canvas c) {
         faces.sort(Comparator.comparingDouble(Face::z));
-        for (Face f : faces) polygon(f, out::add);
-    }
-
-    static void draw(GuiGraphics g, List<int[]> rects) {
-        for (int[] r : rects) g.fill(r[0], r[1], r[2], r[3], r[4]);
+        for (Face f : faces) c.poly(f.x, f.y, f.color);
     }
 
     // t: distance along the cigarette; (ry, rz): offset from its axis. Returns screen x, y, depth.
@@ -177,30 +185,6 @@ public final class SmokeHud {
         float z = 0;
         for (int i = 0; i < p.length; i++) { x[i] = p[i][0]; y[i] = p[i][1]; z += p[i][2] / p.length; }
         return new Face(x, y, z, color);
-    }
-
-    static void polygon(Face f, Consumer<int[]> out) {
-        float min = Float.MAX_VALUE, max = -Float.MAX_VALUE;
-        for (float y : f.y) { min = Math.min(min, y); max = Math.max(max, y); }
-        int from = Math.max(0, (int) Math.floor(min)), to = Math.min(sh, (int) Math.ceil(max));
-        for (int row = from; row <= to; row++) {
-            float yc = row + 0.5f, left = Float.MAX_VALUE, right = -Float.MAX_VALUE;
-            for (int i = 0, n = f.x.length; i < n; i++) {
-                int j = (i + 1) % n;
-                if ((f.y[i] <= yc) == (f.y[j] <= yc)) continue;
-                float x = f.x[i] + (yc - f.y[i]) / (f.y[j] - f.y[i]) * (f.x[j] - f.x[i]);
-                left = Math.min(left, x); right = Math.max(right, x);
-            }
-            int l = Math.max(0, Math.round(left)), r = Math.min(sw, Math.round(right) + 1);
-            if (right >= left && r > l) out.accept(new int[]{l, row, r, row + 1, f.color});
-        }
-    }
-
-    static void disc(GuiGraphics g, float x, float y, float r, int color) {
-        for (int dy = (int) -r; dy <= r; dy += 3) {
-            int w = (int) Math.sqrt(Math.max(0, r * r - dy * dy));
-            g.fill((int) x - w, (int) y + dy, (int) x + w, (int) y + dy + 3, color);
-        }
     }
 
     static int shade(int c, float l) {
